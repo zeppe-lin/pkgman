@@ -2,25 +2,19 @@
 //! \brief System update ordering and execution regression tests.
 //! \copyright See COPYING for license terms and COPYRIGHT for notices.
 
+#include "pkgman.h"
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
-#include <stdexcept>
 #include <vector>
 
 #include "argparser.h"
-#include "pkgman.h"
+#include "test_helpers.h"
 
 namespace fs = std::filesystem;
 using namespace std;
-
-static void
-require( bool ok, const string& message )
-{
-  if ( ! ok )
-    throw runtime_error( message );
-}
 
 static void
 put( const fs::path& path, const string& content )

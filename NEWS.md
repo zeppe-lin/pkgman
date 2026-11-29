@@ -63,6 +63,10 @@ behavior and rebuilds Bash completion around the documented command grammar.
 * Restructure CI around Meson builds covering glibc and musl with shared and
   static link modes.
 * Flatten and install the Bash completion and Vim support through Meson.
+* Make headers self-contained, including the time type declaration required
+  on musl. Keep argument-parser and alternate-root database regression checks
+  active with `NDEBUG`.
+* Trigger build CI for changes under the actual `test/` directory.
 
 ### Documentation and maintenance
 

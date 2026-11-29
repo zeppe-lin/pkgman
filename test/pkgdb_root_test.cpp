@@ -2,13 +2,14 @@
 //! \brief Alternate-root package database contract test.
 //! \copyright See COPYING for license terms and COPYRIGHT for notices.
 
-#include <cassert>
+#include "pkgdb.h"
+
 #include <string>
 
 #include <libpkgcore/libpkgcore.h>
 
 #include "argparser.h"
-#include "pkgdb.h"
+#include "test_helpers.h"
 
 using namespace std;
 
@@ -22,17 +23,19 @@ main()
   char* argv[] = { program, rootOption, command, package };
 
   ArgParser parser( 4, argv );
-  assert( parser.parse() );
-  assert( parser.root() == "/mnt/target-root" );
+  require( parser.parse(), "cannot parse alternate-root arguments" );
+  require( parser.root() == "/mnt/target-root", "incorrect parsed root" );
 
   PkgDB db( parser.root() );
   const auto& packages = db.installedPackages();
 
-  assert( libpkgcore_test::lock_root == parser.root() );
-  assert( libpkgcore_test::open_root == parser.root() );
-  assert( packages.find( "target-package" ) != packages.end() );
-  assert( db.isInstalled( "target-package" ) );
-  assert( db.getVersionRelease( "target-package" ) == "1.0-1" );
+  require( libpkgcore_test::lock_root == parser.root(), "incorrect lock root" );
+  require( libpkgcore_test::open_root == parser.root(), "incorrect database root" );
+  require( packages.find( "target-package" ) != packages.end(),
+           "target package missing from installed packages" );
+  require( db.isInstalled( "target-package" ), "target package not installed" );
+  require( db.getVersionRelease( "target-package" ) == "1.0-1",
+           "incorrect installed package version" );
 
   return 0;
 }

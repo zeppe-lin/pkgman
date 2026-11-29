@@ -2,6 +2,8 @@
 //! \brief Package and PackageData implementation.
 //! \copyright See COPYING for license terms and COPYRIGHT for notices.
 
+#include "package.h"
+
 #include <cstdio>
 #include <iostream>
 #include <fstream>
@@ -10,7 +12,6 @@
 #include <sys/stat.h>
 #include <sys/utsname.h>
 
-#include "package.h"
 #include "helpers.h"
 
 namespace fs = std::filesystem;

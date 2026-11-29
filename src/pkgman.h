@@ -9,10 +9,10 @@
 #include <string>
 #include <utility>
 
-class ArgParser;
 class ConfigParser;
 class Repository;
 
+#include "argparser.h"
 #include "transaction.h"
 #include "locker.h"
 #include "pkgdb.h"

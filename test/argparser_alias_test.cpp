@@ -2,10 +2,10 @@
 //! \brief ArgParser command-line alias tests.
 //! \copyright See COPYING for license terms and COPYRIGHT for notices.
 
-#include <cassert>
 #include <string>
 
 #include "argparser.h"
+#include "test_helpers.h"
 
 using namespace std;
 
@@ -18,15 +18,17 @@ test_pkgadd_force_alias( const char* alias )
   char option[ 4 ] = {};
 
   string value = alias;
-  assert( value.size() < sizeof( option ) );
+  require( value.size() < sizeof( option ), "alias exceeds option buffer" );
   value.copy( option, value.size() );
 
   char* argv[] = { program, command, option, package };
   ArgParser parser( 4, argv );
 
-  assert( parser.parse() );
-  assert( parser.commandID() == ArgParser::INSTALL );
-  assert( parser.pkgaddArgs() == " -f" );
+  require( parser.parse(), "cannot parse alias " + value );
+  require( parser.commandID() == ArgParser::INSTALL,
+           "incorrect command for alias " + value );
+  require( parser.pkgaddArgs() == " -f",
+           "incorrect pkgadd arguments for alias " + value );
 }
 
 int

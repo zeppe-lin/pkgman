@@ -2,11 +2,12 @@
 //! \brief Get settings from pkgmk configuration.
 //! \copyright See COPYING for license terms and COPYRIGHT for notices.
 
+#include "pkgmksetting.h"
+
 #include <fstream>
 
 #include "argparser.h"
 #include "helpers.h"
-#include "pkgmksetting.h"
 
 using namespace std;
 using namespace StringHelper;

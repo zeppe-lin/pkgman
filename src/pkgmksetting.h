@@ -35,7 +35,7 @@ public:
   //!                   pkgmk configuration file
   //!
   //! \return the setting's value
-  const string get( const string& setting );
+  const std::string get( const std::string& setting );
 
 
 private:
@@ -52,8 +52,8 @@ private:
   //! \param  filename  path to the settings file
   //!
   //! \return the setting's value
-  string getSettingFromFile( const string& setting,
-                             const string& filename );
+  std::string getSettingFromFile( const std::string& setting,
+                                  const std::string& filename );
 
 
 }; // class PkgmkSetting
