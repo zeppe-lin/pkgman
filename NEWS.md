@@ -1,6 +1,6 @@
 # NEWS
 
-## pkgman 6.3 — Unreleased
+## pkgman 6.3 — 2026-11-29
 
 This release modernizes pkgman's build and package-database foundations while
 preserving its command-line model.  It also tightens subprocess/job-control
