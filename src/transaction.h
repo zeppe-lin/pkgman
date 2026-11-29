@@ -42,7 +42,8 @@ public:
     DEPCALC,  //!< Calculate the package(s) dependencies
     INSTALL,  //!< Install the package(s)
     UPDATE,   //!< Update the package(s)
-    REMOVE    //!< Remove the package(s)
+    REMOVE,   //!< Remove the package(s)
+    SYSUP     //!< Install and update packages in dependency order
   };
 
 
@@ -221,7 +222,7 @@ public:
   //! \brief   Install/Update the packages indicated in the current
   //!          transaction
   //!
-  //! \param   transactionType  INSTALL or UPDATE the current
+  //! \param   transactionType  INSTALL, UPDATE or SYSUP the current
   //!                           transaction packages
   //!
   //! \return  a \a Result_t value indicating the transaction
@@ -509,12 +510,11 @@ private:
   //! \brief   Install the package (pkgadd wrapper)
   //!
   //! \param   pkg     the package to install
-  //! \param   logfd   the file descriptor for logging an installation
-  //!                  process
+  //! \param   update  whether to update an installed package
   //!
   //! \return  \a StepResult value indicating the package installing
   //!                       result
-  StepResult pkgadd(const Package* pkg) const;
+  StepResult pkgadd(const Package* pkg, bool update) const;
 
 
   //! \brief   Calculate dependencies for this transaction

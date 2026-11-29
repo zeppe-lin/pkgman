@@ -61,6 +61,8 @@ The options are as follows:
 
 *--depsort*
 	Sort packages by dependency order before updating.
+	When combined with *--deps*, install new dependencies and update
+	outdated packages in a single dependency-ordered transaction.
 
 *--force*
 	Skip already installed packages and continue with the next

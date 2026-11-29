@@ -22,7 +22,6 @@ sources = files(
   'depresolver.cpp',
   'helpers.cpp',
   'locker.cpp',
-  'main.cpp',
   'package.cpp',
   'pkgdb.cpp',
   'pkgman.cpp',
@@ -48,7 +47,7 @@ configure_file(
 
 executable(
   'pkgman',
-  sources,
+  sources + files('main.cpp'),
   kwargs: exe_kwargs,
   install_dir: get_option('bindir')
 )

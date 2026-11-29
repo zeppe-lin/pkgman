@@ -938,6 +938,22 @@ Pkgman::sysup()
   if ( m_parser->deps() )
     m_missingRepoPackages = depCalcSort.missing();
 
+  // Keep the dependency order across installs and updates. Only
+  // outdated installed packages and missing dependencies are targets.
+  if ( m_parser->deps() && m_parser->depSort() )
+  {
+    list< pkgname_t > plan;
+    for ( const auto& pkg: depCalcSort.deps() )
+      if ( contains( m_greaterVersionComp, pkg )
+          || ! m_pkgDB->isInstalled( pkg ) )
+        plan.push_back( pkg );
+
+    Transaction sysup( plan, m_repo, m_pkgDB, m_parser,
+                       m_config, m_locker );
+    executeTransaction( sysup, Transaction::SYSUP );
+    return;
+  }
+
   for ( const auto& pkg: depCalcSort.deps() )
   {
     if ( m_parser->depSort() && contains( m_greaterVersionComp, pkg ) )
@@ -1563,6 +1579,7 @@ Pkgman::executeTransaction( Transaction&                transaction,
   {
     case Transaction::INSTALL:
     case Transaction::UPDATE:
+    case Transaction::SYSUP:
       transaction.install( transactionType );
       break;
     case Transaction::REMOVE:
@@ -1641,6 +1658,8 @@ Pkgman::evaluateResult( const Transaction&  transaction,
 
     if ( transaction.type() == Transaction::UPDATE )
       cout << "\n-- Packages where update failed\n";
+    else if ( transaction.type() == Transaction::SYSUP )
+      cout << "\n-- Packages where install or update failed\n";
     else
       cout << "\n-- Packages where install failed\n";
 
@@ -1670,6 +1689,8 @@ Pkgman::evaluateResult( const Transaction&  transaction,
   {
     if ( transaction.type() == Transaction::UPDATE )
       cout << "\n-- Packages updated\n";
+    else if ( transaction.type() == Transaction::SYSUP )
+      cout << "\n-- Packages installed or updated\n";
     else
       cout << "\n-- Packages installed\n";
 
@@ -1697,6 +1718,8 @@ Pkgman::evaluateResult( const Transaction&  transaction,
     {
       if ( transaction.type() == Transaction::UPDATE )
         cout << "\n-- Updated packages with README files:\n";
+      else if ( transaction.type() == Transaction::SYSUP )
+        cout << "\n-- Installed or updated packages with README files:\n";
       else
         cout << "\n-- Installed packages with README files:\n";
 
@@ -1739,6 +1762,8 @@ Pkgman::evaluateResult( const Transaction&  transaction,
       cout << "Install";
     else if ( transaction.type() == Transaction::REMOVE  )
       cout << "Remove" ;
+    else if ( transaction.type() == Transaction::SYSUP )
+      cout << "System update";
     cout << " transaction done.\n";
   }
   else

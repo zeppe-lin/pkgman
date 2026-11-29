@@ -103,6 +103,10 @@ Transaction::install( Transaction::Transaction_t transactionType )
       continue;
     }
 
+    // PkgDB is the installed-state snapshot for this transaction.
+    const bool update = transactionType == UPDATE ||
+      ( transactionType == SYSUP && m_pkgDB->isInstalled( name ) );
+
     const auto& logFilePath = logPathFromPattern( pkg );
 
     // Create a transaction log file if logging is enabled,
@@ -180,7 +184,7 @@ Transaction::install( Transaction::Transaction_t transactionType )
       }
 
       // install the package
-      installResult = m_parser->isTest() ? StepResult{0} : pkgadd(pkg);
+      installResult = m_parser->isTest() ? StepResult{0} : pkgadd(pkg, update);
 
       if (installResult.ok())
       {
@@ -466,6 +470,7 @@ Transaction::strerror( const Result_t& result )
       switch ( m_transactionType )
       {
         case UPDATE:
+        case SYSUP:
           return "no package specified for update";
         case INSTALL:
           return "no package specified for install";
@@ -613,7 +618,7 @@ Transaction::pkgmk( const Package* pkg )
 }
 
 Transaction::StepResult
-Transaction::pkgadd( const Package* pkg )
+Transaction::pkgadd( const Package* pkg, bool update )
   const
 {
   PkgmkSetting pkgmkConf( m_parser );
@@ -629,7 +634,7 @@ Transaction::pkgadd( const Package* pkg )
   if ( m_parser->pkgaddArgs().size() )
     pkgaddArgs += m_parser->pkgaddArgs() + " ";
 
-  if ( m_transactionType == UPDATE )
+  if ( update )
     pkgaddArgs += "-u ";
 
   pkgaddArgs += pkgmkConf.get( "PKGMK_PACKAGE_DIR" )
@@ -647,7 +652,7 @@ Transaction::pkgadd( const Package* pkg )
     string from = m_pkgDB->getVersionRelease( pkg->name() );
     string to   = pkg->version_release();
 
-    if ( m_transactionType == UPDATE )
+    if ( update )
     {
       if ( from == to )
         message += "reinstalling " + name + " " + to;

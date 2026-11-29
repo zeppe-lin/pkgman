@@ -52,3 +52,16 @@ if bash.found()
     ],
   )
 endif
+
+# Exercise the real transaction path with an isolated installed-state fixture.
+sysup_test = executable(
+  'sysup-test',
+  sources + files('sysup_test.cpp'),
+  include_directories: [
+    include_directories('stubs'),
+    include_directories('../src'),
+  ],
+  install: false
+)
+
+test('mixed system update', sysup_test)

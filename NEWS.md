@@ -21,6 +21,8 @@ behavior and rebuilds Bash completion around the documented command grammar.
 * Separate build-step and package-step results inside transactions so pkgmk,
   pkgadd, and pkgrm failures retain their actual status and the final
   transaction result reflects collected failures.
+* Preserve dependency order across new installs and updates in
+  `sysup --deps --depsort` (#14).
 
 ### Package database
 

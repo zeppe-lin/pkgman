@@ -26,6 +26,9 @@ public:
     std::string version;
   };
 
+  inline static std::map< std::string, pkginfo_t > packages =
+    { { "target-package", { "1.0-1" } } };
+
   explicit pkgutil( const std::string& )
   {
   }
@@ -37,8 +40,6 @@ public:
 
   std::map< std::string, pkginfo_t > getPackages()
   {
-    pkginfo_t info;
-    info.version = "1.0-1";
-    return { { "target-package", info } };
+    return packages;
   }
 };
