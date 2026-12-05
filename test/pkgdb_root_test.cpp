@@ -29,13 +29,18 @@ main()
   PkgDB db( parser.root() );
   const auto& packages = db.installedPackages();
 
-  require( libpkgcore_test::lock_root == parser.root(), "incorrect lock root" );
+  require( ! libpkgcore_test::open_exclusive, "read-only snapshot took a write lock" );
   require( libpkgcore_test::open_root == parser.root(), "incorrect database root" );
   require( packages.find( "target-package" ) != packages.end(),
            "target package missing from installed packages" );
   require( db.isInstalled( "target-package" ), "target package not installed" );
   require( db.getVersionRelease( "target-package" ) == "1.0-1",
            "incorrect installed package version" );
+
+  PkgDB defaultDb;
+  require( defaultDb.isInstalled( "target-package" ), "default root lookup failed" );
+  require( libpkgcore_test::open_root == "/", "default root must be explicit" );
+  require( ! libpkgcore_test::open_exclusive, "default lookup took a write lock" );
 
   return 0;
 }

@@ -1,5 +1,16 @@
 # NEWS
 
+## 6.3.1
+
+- Adapt the package database reader to libpkgcore 8.x, including the
+  default root and alternate roots.
+- Copy the installed snapshot under a shared session and release the
+  lock before launching package mutation subprocesses.
+- Preserve the existing snapshot caching behavior and allow a failed
+  open to be retried.
+- Exercise snapshot lifetime against the real package database library.
+- Align the Alpine build dependencies with libpkgcore.
+
 ## pkgman 6.3 — 2026-11-29
 
 This release modernizes pkgman's build and package-database foundations while

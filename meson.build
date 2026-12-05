@@ -1,7 +1,7 @@
 project(
   'pkgman',
   'cpp',
-  version: '6.3',
+  version: '6.3.1',
   license: 'GPL-2.0-or-later',
   meson_version: '>=1.2.0',
   default_options: [
@@ -15,6 +15,7 @@ want_static = get_option('link_mode') == 'static'
 
 libpkgcore_dep = dependency(
   'libpkgcore',
+  version: ['>=8.0.0', '<9.0.0'],
   required: true,
   static: want_static,
   fallback: ['libpkgcore', 'libpkgcore_dep'],

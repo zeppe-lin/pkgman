@@ -5,18 +5,9 @@
 
 namespace libpkgcore_test
 {
-inline std::string lock_root;
+inline bool open_exclusive = true;
 inline std::string open_root;
 } // namespace libpkgcore_test
-
-class db_lock
-{
-public:
-  db_lock( const std::string& root, bool )
-  {
-    libpkgcore_test::lock_root = root;
-  }
-};
 
 class pkgutil
 {
@@ -33,9 +24,10 @@ public:
   {
   }
 
-  void db_open( const std::string& root )
+  void db_open( const std::string& root, bool exclusive )
   {
     libpkgcore_test::open_root = root;
+    libpkgcore_test::open_exclusive = exclusive;
   }
 
   std::map< std::string, pkginfo_t > getPackages()

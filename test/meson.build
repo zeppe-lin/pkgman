@@ -41,6 +41,17 @@ pkgdb_root_test = executable(
 
 test('alternate-root package database', pkgdb_root_test)
 
+# Exercise real libpkgcore locking, not the transaction fixture's stub.
+pkgdb_session_test = executable(
+  'pkgdb-session-test',
+  ['pkgdb_session_test.cpp', '../src/pkgdb.cpp', '../src/p_regex.cpp'],
+  include_directories: include_directories('../src'),
+  dependencies: libpkgcore_dep,
+  install: false,
+)
+
+test('package database session lifetime', pkgdb_session_test)
+
 bash = find_program('bash', required: false)
 if bash.found()
   test(

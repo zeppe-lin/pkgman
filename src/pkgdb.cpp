@@ -92,20 +92,19 @@ PkgDB::load()
   if ( m_isLoaded )
     return true;
 
-  pkgutil util("pkgman");
-
   try
   {
-    db_lock lock(m_root, false);
-    util.db_open(m_root);
+    // Copy the snapshot while holding a shared session. Release it before
+    // invoking pkgadd or pkgrm, which require their own exclusive session.
+    pkgutil util("pkgman");
+    util.db_open(m_root.empty() ? "/" : m_root, false);
+    m_packages = util.getPackages();
   }
   catch (const runtime_error& error)
   {
     cerr << "error: " << error.what() << endl;
     return false;
   }
-
-  m_packages = util.getPackages();
 
   return m_isLoaded = true;
 }
