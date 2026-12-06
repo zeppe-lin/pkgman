@@ -252,6 +252,34 @@ main()
                "incorrect removecommand diagnostic:\n" + diagnostics );
     }
 
+    // Repeated explicit operands cannot produce both successful and failed
+    // removal records from an unchanged installed-state snapshot.
+    require( f.run( { "a", "c", "a" }, "", "", 1, &diagnostics, "remove" ) == 0,
+             "duplicate removal failed" );
+    f.expectTrace( "remove:a\nremove:c\n" );
+    require( diagnostics.find( "-- Packages removed\na \nc \n" ) != string::npos,
+             "duplicate removal summary:\n" + diagnostics );
+
+    // Only successful real removals may run the post hook and unlock a
+    // package; even a later grouped failure must persist earlier unlocks.
+    const fs::path locked = f.root.string() + SHAREDSTATEDIR "/pkg/locked";
+    put( locked, "a\nc\nlocked\n" );
+    for ( const string name : { "a", "c" } )
+      put( f.root / "repo" / name / "post-remove",
+           "echo post:" + name + " >> " + (f.root / "trace").string() + "\n" );
+    require( f.run( { "--test", "--post-remove", "a", "c" }, "", "", 1,
+                    &diagnostics, "remove" ) == 0, "remove dry run failed" );
+    f.expectTrace( "" );
+    require( read( locked ) == "a\nc\nlocked\n", "dry run changed package locks" );
+    require( f.run( { "--group", "--post-remove", "a", "c" }, "", "c", 42,
+                    &diagnostics, "remove" ) != 0, "group removal lost failure" );
+    f.expectTrace( "remove:a\npost:a\nremove:c\n" );
+    require( read( locked ) == "c\nlocked\n", "group failure lost earlier unlock" );
+    require( diagnostics.find( "-- Packages removed\na [post: ok]" ) != string::npos &&
+             diagnostics.find( "-- Packages where removal failed\nc " ) != string::npos,
+             "incorrect grouped removal summary:\n" + diagnostics );
+    put( locked, "locked\n" );
+
     // Ignored packages must not become build/add operations.
     require( f.run( { "--deps", "--depsort", "--ignore=c,d" } ) == 0,
              "ignored packages returned failure" );

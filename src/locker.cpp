@@ -67,7 +67,7 @@ Locker::store()
     file << package << endl;
 
   file.close();
-  return true;
+  return static_cast<bool>(file);
 }
 
 bool

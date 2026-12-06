@@ -70,13 +70,14 @@ The options are as follows:
 
 *--remove-scripts*
 	Execute any available _pre-remove_ and _post-remove_ scripts.
+	Post-remove scripts run only after successful removal.
 	Use individual flags to run only one phase.
 
 *--pre-remove*
 	Execute any available _pre-remove_ script.
 
 *--post-remove*
-	Execute any available _post-remove_ script.
+	Execute any available _post-remove_ script after successful removal.
 
 # EXIT STATUS
 

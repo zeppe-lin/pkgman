@@ -71,6 +71,8 @@ public:
     LOG_FILE_FAILURE  = -6, //!< Couldn't create the log file
     LOG_FILE_EEXIST   = -7, //!< The log file already exists
 
+    LOCK_STORE_FAILURE = -8, //!< Could not persist changed package locks
+
     // Failure of a configured command; its exit code is not a result code.
     COMMAND_FAILED    =  1
   };

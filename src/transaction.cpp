@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <filesystem>
 
 #include <errno.h>
@@ -241,8 +242,15 @@ Transaction::remove()
   list< string > ignoredPackages;
   split( m_parser->ignore(), ',', ignoredPackages );
 
+  set< pkgname_t > seen;
+  bool locksChanged = false;
   for ( const auto& [ name, pkg ]: m_packages )
   {
+    // The installed-state snapshot does not change during the transaction.
+    // Do not dispatch a second removal of the same package.
+    if ( ! seen.insert( name ).second )
+      continue;
+
     // skip if ignored
     if ( contains( ignoredPackages, name ) )
     {
@@ -257,7 +265,7 @@ Transaction::remove()
       m_missingPackages.push_back( make_pair( name, "" ) );
 
       if ( m_parser->group() )
-        return m_transactionResult = PACKAGE_NOT_FOUND;
+        break;
 
       continue;
     }
@@ -285,7 +293,8 @@ Transaction::remove()
       m_parser->isTest() ? SUCCESS : pkgrmProc.executeShell();
 
     // `post-remove' script execution
-    if ( ( m_parser->execPostRemove() || m_config->runScripts() )
+    if ( pkgrmResult == SUCCESS
+        && ( m_parser->execPostRemove() || m_config->runScripts() )
         && pkg->hasPostRemove() )
     {
       Process post(
@@ -302,8 +311,8 @@ Transaction::remove()
     {
       m_removedPackages.push_back( make_pair( name, scriptsInfo ) );
 
-      if ( m_locker->isLocked( name ) )
-        m_locker->unlock( name );
+      if ( ! m_parser->isTest() && m_locker->unlock( name ) )
+        locksChanged = true;
     }
     else
     {
@@ -313,11 +322,13 @@ Transaction::remove()
            << ": failed (exit " << pkgrmResult << ")\n";
 
       if ( m_parser->group() )
-        return m_transactionResult = COMMAND_FAILED;
+        break;
     }
   }
 
-  m_locker->store();
+  // A grouped failure does not undo earlier successful removals.
+  if ( locksChanged && ! m_locker->store() )
+    return m_transactionResult = LOCK_STORE_FAILURE;
 
   if ( ! m_removeFailedPackages.empty() )
     return m_transactionResult = COMMAND_FAILED;
@@ -468,6 +479,9 @@ Transaction::strerror( const Result_t& result )
 ">  failed/interrupted. It's safer to skip building.\n"
 ">  Or... remove the log, or use --force option."
       ;
+
+    case LOCK_STORE_FAILURE:
+      return "cannot persist package locks after removal";
 
     case COMMAND_FAILED:
       return "one or more command steps failed";
