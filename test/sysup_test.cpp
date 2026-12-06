@@ -61,14 +61,17 @@ struct Fixture
   // Record the actual command order and operation kind without modifying
   // the host package database. Optionally fail one build or add step.
   int run( vector<string> options, const string& failBuild = "",
-           const string& failAdd = "" )
+           const string& failAdd = "", int failureStatus = 1,
+           string* diagnostics = nullptr, const string& command = "sysup" )
   {
     fs::current_path( original );
     put( root / "trace", "" );
     put( root / "make.sh",
          "name=${PWD##*/}\n"
          "echo build:$name >> " + root.string() + "/trace\n"
-         "[ \"$name\" != '" + failBuild + "' ]\n" );
+         "if [ \"$name\" = '" + failBuild + "' ]; then exit " +
+         to_string( failureStatus ) + "; fi\n"
+         "exit 0\n" );
     put( root / "add.sh",
          "name=${PWD##*/}\n"
          "op=install\n"
@@ -76,22 +79,50 @@ struct Fixture
          "shift 2\n"
          "for arg do [ \"$arg\" != -u ] || op=update; done\n"
          "echo $op:$name >> " + root.string() + "/trace\n"
-         "[ \"$name\" != '" + failAdd + "' ]\n" );
+         "if [ \"$name\" = '" + failAdd + "' ]; then exit " +
+         to_string( failureStatus ) + "; fi\n"
+         "exit 0\n" );
+    put( root / "remove.sh",
+         "for name do :; done\n"
+         "echo remove:$name >> " + root.string() + "/trace\n"
+         "if [ \"$name\" = '" + failAdd + "' ]; then exit " +
+         to_string( failureStatus ) + "; fi\n"
+         "exit 0\n" );
     put( root / "config",
          "pkgsrcdir " + (root / "repo").string() + "\n"
          "makecommand /bin/sh " + (root / "make.sh").string() + "\n"
-         "addcommand /bin/sh " + (root / "add.sh").string() + "\n" );
+         "addcommand /bin/sh " + (root / "add.sh").string() + "\n"
+         "removecommand /bin/sh " + (root / "remove.sh").string() + "\n" );
 
     vector<string> args = { "pkgman", "--root=" + root.string(),
-                            "--config=" + (root / "config").string(), "sysup" };
+                            "--config=" + (root / "config").string(), command };
     args.insert( args.end(), options.begin(), options.end() );
     vector<char*> argv;
     for ( auto& arg: args )
       argv.push_back( arg.data() );
     ArgParser parser( argv.size(), argv.data() );
     require( parser.parse(), "cannot parse sysup arguments" );
+    ostringstream output;
+    struct RestoreStreams
+    {
+      streambuf* out;
+      streambuf* err;
+      ~RestoreStreams() { cout.rdbuf( out ); cerr.rdbuf( err ); }
+    } restore{ cout.rdbuf(), cerr.rdbuf() };
+    if ( diagnostics )
+    {
+      cout.rdbuf( output.rdbuf() );
+      cerr.rdbuf( output.rdbuf() );
+    }
     Pkgman pkgman( &parser );
-    pkgman.sysup();
+    if ( command == "remove" )
+      pkgman.remove();
+    else if ( command == "update" )
+      pkgman.install( Transaction::UPDATE );
+    else
+      pkgman.sysup();
+    if ( diagnostics )
+      *diagnostics = output.str();
     return pkgman.returnValue();
   }
 
@@ -136,6 +167,90 @@ main()
     f.expectTrace( "build:d\ninstall:d\nbuild:c\nupdate:c\nbuild:b\ninstall:b\n" );
     require( f.run( mixed, "c" ) != 0, "build failure returned success" );
     f.expectTrace( "build:d\ninstall:d\nbuild:c\nbuild:b\ninstall:b\nbuild:a\nupdate:a\n" );
+
+    // The command's private exit vocabulary must never change the plan.
+    // Also check failures with later successes and the placement of diagnostics.
+    string diagnostics;
+    for ( int code : { 1, 3, 4, 7, 8, 42, 127, 130, 255 } )
+    {
+      for ( bool only : { false, true } )
+      {
+        for ( bool group : { false, true } )
+        {
+          auto opts = mixed;
+          if ( only ) opts.push_back( "-do" );
+          if ( group ) opts.push_back( "--group" );
+          require( f.run( opts, "c", "", code, &diagnostics ) != 0,
+                   "failed makecommand returned success" );
+          string trace = only ? "build:d\nbuild:c\n"
+                             : "build:d\ninstall:d\nbuild:c\n";
+          if ( ! group )
+            trace += only ? "build:b\nbuild:a\n"
+                          : "build:b\ninstall:b\nbuild:a\nupdate:a\n";
+          f.expectTrace( trace );
+          const auto failure = diagnostics.find( "makecommand: c: failed (exit " +
+                                                to_string( code ) + ")" );
+          const auto summary = diagnostics.find( "-- Packages where makecommand failed\nc\n" );
+          const auto outcome = diagnostics.find( only ? "Make-only transaction failed.\n"
+                                                       : "System update transaction failed.\n" );
+          require( failure < summary && summary < outcome && outcome != string::npos,
+                   "missing or misplaced diagnostic:\n" + diagnostics );
+          if ( ! group )
+          {
+            const auto next = diagnostics.find( "preparing b " );
+            require( failure < next && next < summary, "late diagnostic" );
+          }
+          require( diagnostics.find( "addcommand: c:" ) == string::npos &&
+                   diagnostics.find( "download failed" ) == string::npos &&
+                   diagnostics.find( "transaction stopped:" ) == string::npos &&
+                   diagnostics.find( "transaction done." ) == string::npos,
+                   "false or backend-specific diagnostic:\n" + diagnostics );
+        }
+      }
+    }
+    require( f.run( { "--deps", "--depsort", "-do" }, "", "", 1, &diagnostics ) == 0,
+             "successful make-only transaction failed" );
+    f.expectTrace( "build:d\nbuild:c\nbuild:b\nbuild:a\n" );
+    require( diagnostics.find( "Make-only transaction done.\n" ) != string::npos &&
+             diagnostics.find( "-- Packages installed or updated" ) == string::npos,
+             "make-only success claimed installation" );
+
+    for ( bool group : { false, true } )
+    {
+      auto opts = mixed;
+      if ( group ) opts.push_back( "--group" );
+      require( f.run( opts, "", "b", 4, &diagnostics ) != 0,
+               "failed addcommand returned success" );
+      f.expectTrace( group ? "build:d\ninstall:d\nbuild:c\nupdate:c\nbuild:b\ninstall:b\n"
+                           : ordered );
+      require( diagnostics.find( "addcommand: b: failed (exit 4)" ) != string::npos &&
+               diagnostics.find( "-- Packages where install or update failed\nb " ) != string::npos &&
+               diagnostics.find( "System update transaction failed.\n" ) != string::npos &&
+               diagnostics.find( "transaction stopped:" ) == string::npos,
+               "incorrect addcommand diagnostic:\n" + diagnostics );
+    }
+
+    // A grouped update must stop across the dependency/install boundary.
+    require( f.run( { "--deps", "--group", "a" }, "d", "", 42,
+                    &diagnostics, "update" ) != 0, "group update lost failure" );
+    f.expectTrace( "build:d\n" );
+    require( f.run( { "--deps", "a" }, "d", "", 42,
+                    &diagnostics, "update" ) != 0, "later success erased failure" );
+    f.expectTrace( "build:d\nbuild:b\ninstall:b\nbuild:a\nupdate:a\n" );
+
+    for ( bool group : { false, true } )
+    {
+      vector<string> opts = { "a", "c" };
+      if ( group ) opts.insert( opts.begin(), "--group" );
+      require( f.run( opts, "", "a", 42, &diagnostics, "remove" ) != 0,
+               "failed removecommand returned success" );
+      f.expectTrace( group ? "remove:a\n" : "remove:a\nremove:c\n" );
+      require( diagnostics.find( "removecommand: a: failed (exit 42)" ) != string::npos &&
+               diagnostics.find( "-- Packages where removal failed\na " ) != string::npos &&
+               diagnostics.find( "Remove transaction failed.\n" ) != string::npos &&
+               diagnostics.find( "transaction stopped:" ) == string::npos,
+               "incorrect removecommand diagnostic:\n" + diagnostics );
+    }
 
     // Ignored packages must not become build/add operations.
     require( f.run( { "--deps", "--depsort", "--ignore=c,d" } ) == 0,

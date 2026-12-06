@@ -859,6 +859,8 @@ Pkgman::install( Transaction::Transaction_t transaction_t )
       Transaction tr( deps, m_repo, m_pkgDB, m_parser,
                       m_config, m_locker );
       executeTransaction( tr, Transaction::INSTALL );
+      if ( m_parser->group() && tr.result() != Transaction::SUCCESS )
+        return;
     }
 
     // in the installation procedure, the arguments dependencies
@@ -1589,8 +1591,13 @@ Pkgman::executeTransaction( Transaction&                transaction,
       return errx( "unknown transaction type" );
   }
 
-  if ( transaction.result() != Transaction::SUCCESS )
-    errx( transaction.strerror(), transaction.result() );
+  const auto result = transaction.result();
+  // These failures are already described in the package diagnostics or
+  // summary. Only orchestration/setup failures need another diagnostic.
+  if ( result != Transaction::SUCCESS &&
+       result != Transaction::COMMAND_FAILED &&
+       result != Transaction::PACKAGE_NOT_FOUND )
+    errx( "transaction stopped: " + transaction.strerror(), result );
 
   evaluateResult( transaction );
 
@@ -1604,8 +1611,7 @@ Pkgman::evaluateResult( const Transaction&  transaction,
   int errors = 0;
   const auto& ignored          = transaction.ignored();
   const auto& missing          = transaction.missing();
-  const auto& downloadFailed   = transaction.downloadFailed();
-  const auto& buildFailed      = transaction.buildFailed();
+  const auto& makeFailed       = transaction.makeFailed();
   const auto& installFailed    = transaction.installFailed();
   const auto& removeFailed     = transaction.removeFailed();
   const auto& alreadyInstalled = transaction.alreadyInstalled();
@@ -1634,21 +1640,12 @@ Pkgman::evaluateResult( const Transaction&  transaction,
     }
   }
 
-  if ( downloadFailed.size() )
+  if ( makeFailed.size() )
   {
     ++errors;
-    cout << "\n-- Packages were download failed\n";
+    cout << "\n-- Packages where makecommand failed\n";
 
-    for ( const auto& pkg: downloadFailed )
-      cout << pkg << endl;
-  }
-
-  if ( buildFailed.size() )
-  {
-    ++errors;
-    cout << "\n-- Packages where build failed\n";
-
-    for ( const auto& pkg: buildFailed )
+    for ( const auto& pkg: makeFailed )
       cout << pkg << endl;
   }
 
@@ -1754,18 +1751,25 @@ Pkgman::evaluateResult( const Transaction&  transaction,
 
   cout << endl;
 
-  if ( errors == 0 && ! interrupted )
+  if ( interrupted )
   {
-    if      ( transaction.type() == Transaction::UPDATE  )
-      cout << "Update" ;
-    else if ( transaction.type() == Transaction::INSTALL )
-      cout << "Install";
-    else if ( transaction.type() == Transaction::REMOVE  )
-      cout << "Remove" ;
-    else if ( transaction.type() == Transaction::SYSUP )
-      cout << "System update";
-    cout << " transaction done.\n";
-  }
-  else
     m_returnValue = P_PARTIAL_INSTALL_ERROR;
+    return;
+  }
+
+  const bool failed = errors || transaction.result() != Transaction::SUCCESS;
+  if ( failed && m_returnValue == P_OK )
+    m_returnValue = P_PARTIAL_INSTALL_ERROR;
+
+  if ( transaction.makeOnly() )
+    cout << "Make-only";
+  else if ( transaction.type() == Transaction::UPDATE )
+    cout << "Update";
+  else if ( transaction.type() == Transaction::INSTALL )
+    cout << "Install";
+  else if ( transaction.type() == Transaction::REMOVE )
+    cout << "Remove";
+  else if ( transaction.type() == Transaction::SYSUP )
+    cout << "System update";
+  cout << ( failed ? " transaction failed.\n" : " transaction done.\n" );
 }

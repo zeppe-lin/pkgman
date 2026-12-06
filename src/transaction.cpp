@@ -26,27 +26,6 @@ using namespace std;
 using namespace ListHelper;
 using namespace StringHelper;
 
-static Transaction::BuildResult
-decodePkgmkExit(int exitCode)
-{
-  Transaction::BuildResult result;
-  result.step.exitCode = exitCode;
-
-  // Transactional compatibility:
-  // keep download-only reporting without leaking pkgmk exit lore
-  // through Transaction::Result_t
-  result.downloadFailed = (exitCode == Transaction::PKGMK_E_DOWNLOAD);
-
-  return result;
-}
-
-static Transaction::Result_t
-genericStepFailure(int exitCode)
-{
-  (void) exitCode;
-  return Transaction::PKGMK_E_GENERAL;
-}
-
 const
 Transaction::Transaction_t& Transaction::type()
   const
@@ -65,6 +44,8 @@ const Transaction::Result_t&
 Transaction::install( Transaction::Transaction_t transactionType )
 {
   m_transactionType = transactionType;
+  // Historical CLI compatibility; do not interpret backend exit codes.
+  m_makeOnly = contains( m_parser->pkgmkArgs(), "-do" );
 
   if ( m_packages.empty() )
     return m_transactionResult = NO_PACKAGE_GIVEN;
@@ -149,23 +130,12 @@ Transaction::install( Transaction::Transaction_t transactionType )
       }
     }
 
-    bool isDownloadOnly = contains( m_parser->pkgmkArgs(), "-do" );
-
     pkgRunScriptsState_t scriptsInfo;
-    BuildResult buildResult;
+    const StepResult makeResult = m_parser->isTest()
+      ? StepResult{0} : pkgmk(pkg);
     StepResult installResult;
-    installResult.exitCode = 0;
 
-    // build the package unless `--test' command-line option is set
-    if (m_parser->isTest())
-    {
-      buildResult.step.exitCode = 0;
-      buildResult.downloadFailed = false;
-    }
-    else
-      buildResult = pkgmk(pkg);
-
-    if ( ! isDownloadOnly && buildResult.step.ok() )
+    if ( ! m_makeOnly && makeResult.ok() )
     {
       // `pre-install` script execution
       if ( ( m_parser->execPreInstall() || m_config->runScripts() )
@@ -209,53 +179,46 @@ Transaction::install( Transaction::Transaction_t transactionType )
             make_pair( name, scriptsInfo ) );
       }
     }
-    else if (buildResult.downloadFailed)
-      m_downloadFailedPackages.push_back( name );
-    else if ( ! isDownloadOnly )
-      m_buildFailedPackages.push_back( name );
+    else if (!makeResult.ok())
+      m_makeFailedPackages.push_back( name );
 
     if ( ! m_parser->isTest() && m_config->writeLog() )
     {
       // Remove the log file if `pkgman' is configured to remove a log
       // after successful operation.
       if (     m_config->removeLogOnSuccess()
-          &&   buildResult.step.ok()
-          && ( installResult.ok() || isDownloadOnly ) )
+          &&   makeResult.ok()
+          && ( installResult.ok() || m_makeOnly ) )
         unlinkat( m_logfd, logFilePath.c_str(), 0 );
       else
         close( m_logfd );
     }
 
-    if (!buildResult.step.ok())
+    if (!makeResult.ok())
     {
-      if ( m_parser->group() )
-      {
-        return m_transactionResult =
-          buildResult.downloadFailed
-            ? PKGMK_E_DOWNLOAD
-            : genericStepFailure(buildResult.step.exitCode);
-      }
+      cout << "pkgman: makecommand: " << name;
+      if ( makeResult.invoked )
+        cout << ": failed (exit " << makeResult.exitCode << ")\n";
+      else
+        cout << ": not run (cannot enter package directory)\n";
 
-      cout << "pkgman: makecommand: " << name
-           << ": failed (exit " << buildResult.step.exitCode << ")\n";
+      if ( m_parser->group() )
+        return m_transactionResult = COMMAND_FAILED;
     }
 
-    if (!isDownloadOnly && !installResult.ok())
+    if (!m_makeOnly && !installResult.ok())
     {
-      if ( m_parser->group() )
-        return m_transactionResult = PKGMK_E_INSTALL;
-
       cout << "pkgman: addcommand: " << name
            << ": failed (exit " << installResult.exitCode << ")\n";
+      if ( m_parser->group() )
+        return m_transactionResult = COMMAND_FAILED;
     }
   }
 
-  if ( ! m_installFailedPackages.empty() )
-    return m_transactionResult = PKGMK_E_INSTALL;
-  if ( ! m_buildFailedPackages.empty() )
-    return m_transactionResult = PKGMK_E_BUILD;
-  if ( ! m_downloadFailedPackages.empty() )
-    return m_transactionResult = PKGMK_E_DOWNLOAD;
+  if ( ! m_makeFailedPackages.empty() || ! m_installFailedPackages.empty() )
+    return m_transactionResult = COMMAND_FAILED;
+  if ( ! m_missingPackages.empty() )
+    return m_transactionResult = PACKAGE_NOT_FOUND;
   return m_transactionResult = SUCCESS;
 }
 
@@ -346,14 +309,20 @@ Transaction::remove()
     {
       m_removeFailedPackages.push_back(
           make_pair( name, scriptsInfo ) );
+      cout << "pkgman: removecommand: " << name
+           << ": failed (exit " << pkgrmResult << ")\n";
 
       if ( m_parser->group() )
-        return m_transactionResult = PKGRM_E_GENERAL;
+        return m_transactionResult = COMMAND_FAILED;
     }
   }
 
   m_locker->store();
 
+  if ( ! m_removeFailedPackages.empty() )
+    return m_transactionResult = COMMAND_FAILED;
+  if ( ! m_missingPackages.empty() )
+    return m_transactionResult = PACKAGE_NOT_FOUND;
   return m_transactionResult = SUCCESS;
 }
 
@@ -430,17 +399,10 @@ Transaction::missing()
 }
 
 const list< pkgname_t >&
-Transaction::downloadFailed()
+Transaction::makeFailed()
   const
 {
-  return m_downloadFailedPackages;
-}
-
-const list< pkgname_t >&
-Transaction::buildFailed()
-  const
-{
-  return m_buildFailedPackages;
+  return m_makeFailedPackages;
 }
 
 const list< pair< pkgname_t, Transaction::pkgRunScriptsState_t > >&
@@ -507,33 +469,8 @@ Transaction::strerror( const Result_t& result )
 ">  Or... remove the log, or use --force option."
       ;
 
-    case PKGMK_E_GENERAL:
-      return "error while executing 'makecommand'";
-
-    case PKGMK_E_PKGFILE:
-      return "invalid Pkgfile";
-
-    case PKGMK_E_DIR_PERM:
-      return "source/build directory missing "
-             "or missing read/write permission";
-
-    case PKGMK_E_DOWNLOAD:
-      return "error during download";
-
-    case PKGMK_E_UNPACK:
-      return "error during unpacking of source file(s)";
-
-    case PKGMK_E_MD5:
-      return "md5sum verification failed";
-
-    case PKGMK_E_FOOTPRINT:
-      return "footprint check failure";
-
-    case PKGMK_E_BUILD:
-      return "error while running `build()'";
-
-    case PKGMK_E_INSTALL:
-      return "error while executing 'addcommand'";
+    case COMMAND_FAILED:
+      return "one or more command steps failed";
 
     default:
       return "unknown error";
@@ -583,7 +520,7 @@ Transaction::logFileCreate( const string& logFilePath )
   return m_logfd != -1;
 }
 
-Transaction::BuildResult
+Transaction::StepResult
 Transaction::pkgmk( const Package* pkg )
   const
 {
@@ -603,18 +540,16 @@ Transaction::pkgmk( const Package* pkg )
   {
     message = "pkgman: can't chdir into " + pkg->fullpath() + "\n";
 
-    if ( m_logfd )
+    if ( m_logfd >= 0 )
       write( m_logfd, message.c_str(), message.length() );
 
-    BuildResult result;
-    result.step.exitCode = PKGMK_E_GENERAL;
-    return result;
+    return StepResult{0, false};
   }
 
   Process pkgmkProc( pkgmk, pkgmkArgs, m_logfd,
                      m_parser->verbose() > 1 );
 
-  return decodePkgmkExit(pkgmkProc.executeShell());
+  return StepResult{pkgmkProc.executeShell()};
 }
 
 Transaction::StepResult

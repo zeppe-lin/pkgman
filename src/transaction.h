@@ -71,41 +71,19 @@ public:
     LOG_FILE_FAILURE  = -6, //!< Couldn't create the log file
     LOG_FILE_EEXIST   = -7, //!< The log file already exists
 
-    // Related to package removing
-
-    PKGRM_E_GENERAL   = -8, //!< Remove error
-
-    // Related to package building/installing ( see man pkgmk(8) )
-
-    PKGMK_E_GENERAL   =  1, //!< General error
-    PKGMK_E_PKGFILE   =  2, //!< Invalid Pkgfile
-
-    PKGMK_E_DIR_PERM  =  3, //!< Source/build directory missing or
-                            //!< missing read/write permission
-
-    PKGMK_E_DOWNLOAD  =  4, //!< Error during download
-    PKGMK_E_UNPACK    =  5, //!< Error during unpacking of source files
-    PKGMK_E_MD5       =  6, //!< md5sum verification failed
-    PKGMK_E_FOOTPRINT =  7, //!< Footprint check failure
-    PKGMK_E_BUILD     =  8, //!< Error while running 'build()'
-
-    PKGMK_E_INSTALL   =  9, //!< Error while executing 'addcommand'
+    // Failure of a configured command; its exit code is not a result code.
+    COMMAND_FAILED    =  1
   };
 
   struct StepResult
   {
     int exitCode = 0;
+    bool invoked = true;
 
     bool ok() const
     {
-      return exitCode == 0;
+      return invoked && exitCode == 0;
     }
-  };
-
-  struct BuildResult
-  {
-    StepResult step;
-    bool downloadFailed = false;
   };
 
   //! \struct  pkgRunScriptsState_t
@@ -160,6 +138,7 @@ public:
         m_locker( locker ),
         m_resolver(),
         m_transactionType( NONE ),
+        m_transactionResult( SUCCESS ),
         m_logfd( -1 ),
         m_depCalced( false ),
         m_depNameList(),
@@ -169,8 +148,7 @@ public:
         m_alreadyInstalledPackages(),
         m_ignoredPackages(),
         m_missingPackages(),
-        m_downloadFailedPackages(),
-        m_buildFailedPackages(),
+        m_makeFailedPackages(),
         m_installFailedPackages(),
         m_removeFailedPackages()
     {
@@ -307,17 +285,10 @@ public:
   const list< pair< pkgname_t, pkgname_t > >& missing() const;
 
 
-  //! \brief   Get the list of packages whose source(s) could not be
-  //!          downloaded
-  //!
-  //! \return  the list of package whose source(s) downloading failed
-  const list< pkgname_t >& downloadFailed() const;
+  //! Packages whose makecommand failed.
+  const list< pkgname_t >& makeFailed() const;
 
-
-  //! \brief   Get the list of packages that were building failed
-  //!
-  //! \return  the list of packages that were building failed
-  const list< pkgname_t >& buildFailed() const;
+  bool makeOnly() const { return m_makeOnly; }
 
 
   //! \brief   Get the list of packages that were installation/update
@@ -399,6 +370,7 @@ private:
 
   //! Result of executed transaction
   Result_t m_transactionResult;
+  bool m_makeOnly = false;
 
 
   //! Log file descriptor
@@ -447,12 +419,8 @@ private:
   list< pair< pkgname_t, pkgname_t > > m_missingPackages;
 
 
-  //! Packages whose source(s) could not be downloaded
-  list< pkgname_t > m_downloadFailedPackages;
-
-
-  //! Packages that were building failed
-  list< pkgname_t > m_buildFailedPackages;
+  //! Packages whose makecommand failed
+  list< pkgname_t > m_makeFailedPackages;
 
 
   //! Packages that were installation/update failed
@@ -503,8 +471,8 @@ private:
   //! \param   pkg    the package to build
   //! \param   logfd  the file descriptor for logging a build process
   //!
-  //! \return  \a BuildResult value indicating the package building result
-  BuildResult pkgmk(const Package* pkg) const;
+  //! \return  \a StepResult value indicating the package building result
+  StepResult pkgmk(const Package* pkg) const;
 
 
   //! \brief   Install the package (pkgadd wrapper)
