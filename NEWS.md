@@ -1,5 +1,18 @@
 # NEWS
 
+## 6.3.2
+
+- Treat configured command exit statuses as opaque: zero means success,
+  nonzero means failure. Report the original status next to the affected
+  package and the transaction outcome after the summary.
+- Account for every failed makecommand in download-only mode, and stop
+  grouped updates if dependency installation fails.
+- Dispatch duplicate removal operands only once. Run post-remove hooks
+  only after successful removal, preserve earlier successful unlocks
+  across grouped failures, and leave package locks unchanged in dry runs.
+- Retain the existing command-line and artifact conventions pending the
+  separate legacy command-interface work.
+
 ## 6.3.1
 
 - Adapt the package database reader to libpkgcore 8.x, including the
