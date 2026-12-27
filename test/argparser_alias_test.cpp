@@ -31,6 +31,19 @@ test_pkgadd_force_alias( const char* alias )
            "incorrect pkgadd arguments for alias " + value );
 }
 
+static void
+test_dry_run_alias( string option )
+{
+  char program[] = "pkgman";
+  char command[] = "install";
+  char package[] = "example";
+  char* argv[] = { program, command, option.data(), package };
+  ArgParser parser( 4, argv );
+
+  require( parser.parse(), "cannot parse " + option );
+  require( parser.isTest(), "dry run not enabled by " + option );
+}
+
 int
 main()
 {
@@ -40,6 +53,9 @@ main()
   // Keep accepting the historical spelling even though it is not
   // documented or offered by shell completion.
   test_pkgadd_force_alias( "-fi" );
+
+  test_dry_run_alias( "--dry-run" );
+  test_dry_run_alias( "--test" );
 
   return 0;
 }

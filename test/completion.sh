@@ -123,6 +123,14 @@ complete_line pkgman -- install -
 # Command options come from the command manuals, plus generic options.
 complete_line pkgman list --d
 reply_contains --depsort
+reply_excludes --dry-run
+
+for cmd in install update remove sysup; do
+  complete_line pkgman "$cmd" --dr
+  reply_contains --dry-run
+  complete_line pkgman "$cmd" --te
+  reply_contains --test
+done
 
 complete_line pkgman remove --f
 reply_contains --force

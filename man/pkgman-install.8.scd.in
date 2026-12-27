@@ -11,7 +11,7 @@ pkgman-install - install packages
 
 # SYNOPSIS
 
-*pkgman install* [*-v* | *-vv*] [*--test*] [*--log*] \
+*pkgman install* [*-v* | *-vv*] [*--dry-run*] [*--log*] \
                [*--deps*] [*--depsort*] [*--force*] [*--group*] \
                [*--margs*=_pkgmk-args_ | \
                    *-fr* | *-um* | *-im* | \
@@ -38,8 +38,9 @@ The options are as follows:
 	Enable verbose output.
 	Log the installation process to standard output.
 
-*--test*
+*--dry-run*
 	Perform a dry run; do not build or install packages.
+	*--test* is a deprecated alias for *--dry-run*.
 
 *--log*
 	Enable transaction logging for this operation.

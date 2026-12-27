@@ -11,7 +11,7 @@ pkgman-update - update packages
 
 # SYNOPSIS
 
-*pkgman update* [*-v* | *-vv*] [*--test*] [*--log*] \
+*pkgman update* [*-v* | *-vv*] [*--dry-run*] [*--log*] \
               [*--deps*] [*--depsort*] [*--force*] [*--group*] \
               [*--margs*=_pkgmk-args_ | \
                   *-fr* | *-um* | *-im* | \
@@ -39,8 +39,9 @@ The options are as follows:
 	Enable verbose output.
 	Log the update process to standard output.
 
-*--test*
+*--dry-run*
 	Perform a dry run; do not build or update packages.
+	*--test* is a deprecated alias for *--dry-run*.
 
 *--log*
 	Enable transaction logging for this operation.
