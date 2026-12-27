@@ -294,7 +294,7 @@ main()
         streambuf* previous;
         ~RestoreOutput() { cout.rdbuf( previous ); }
       } restore{ cout.rdbuf( output.rdbuf() ) };
-      dry = f.run( { "--deps", "--depsort", "--test" } );
+      dry = f.run( { "--deps", "--depsort", "--dry-run" } );
     }
     require( dry == 0, "dry run failed" );
     require( output.str().find( "-- Packages installed or updated\nd \nc \nb \na \n" )

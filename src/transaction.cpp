@@ -91,9 +91,7 @@ Transaction::install( Transaction::Transaction_t transactionType )
 
     const auto& logFilePath = logPathFromPattern( pkg );
 
-    // Create a transaction log file if logging is enabled,
-    // and skip otherwise.
-    // Also, skip this if `--test' command-line option is set.
+    // Create a transaction log if enabled, except during dry runs.
     if ( ! m_parser->isTest() && m_config->writeLog() )
     {
       // critical errors, return if occurs
@@ -148,8 +146,7 @@ Transaction::install( Transaction::Transaction_t transactionType )
             m_logfd,                 /* the log file descriptor */
             m_parser->verbose() > 1  /* log to stdout if true   */ );
 
-        // execute `pre-install' script unless `--test' command-line
-        // option is set
+        // Skip the `pre-install' script during dry runs.
         scriptsInfo.pre =
           m_parser->isTest() ? SUCCESS : pre.executeShell();
       }

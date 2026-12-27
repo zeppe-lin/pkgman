@@ -96,19 +96,20 @@ _pkgman_command_options()
     ;;
   install | update)
     printf '%s\n' '
--v -vv --test --log --deps --depsort --force --group
+-v -vv --dry-run --test --log --deps --depsort --force --group
 --margs= -fr -um -im -uf -if -ns -kw
 --aargs= -f -i --ignore=
 --install-scripts --pre-install --post-install'
     ;;
   remove)
     printf '%s\n' '
--v -vv --test --log --deps --force --group --rargs= --ignore=
+-v -vv --dry-run --test --log --deps --force --group
+--rargs= --ignore=
 --remove-scripts --pre-remove --post-remove'
     ;;
   sysup)
     printf '%s\n' '
--v -vv --test --log --deps --depsort --force --group
+-v -vv --dry-run --test --log --deps --depsort --force --group
 --margs= -fr -um -im -uf -if -ns -kw
 --aargs= -f -i --ignore=
 --install-scripts --pre-install --post-install'

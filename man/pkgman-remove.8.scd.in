@@ -6,7 +6,7 @@ pkgman-remove - remove installed packages
 
 # SYNOPSIS
 
-*pkgman remove* [*-v* | *-vv*] [*--test*] [*--log*] \
+*pkgman remove* [*-v* | *-vv*] [*--dry-run*] [*--log*] \
               [*--deps*] [*--force*] [*--group*] \
               [*--rargs*=_pkgrm-args_] \
               [*--ignore*=_package-list_] \
@@ -29,8 +29,9 @@ The options are as follows:
 	Enable verbose output.
 	Log the removal process to standard output.
 
-*--test*
+*--dry-run*
 	Perform a dry run; do not remove packages.
+	*--test* is a deprecated alias for *--dry-run*.
 
 *--log*
 	Enable transaction logging for this operation.

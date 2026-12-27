@@ -154,7 +154,7 @@ ArgParser::parse()
       else if ( arg == "--force" )
         m_isForced = true;
 
-      else if ( arg == "--test" )
+      else if ( arg == "--dry-run" || arg == "--test" )
         m_isTest = true;
 
       else if ( arg == "--deps" )

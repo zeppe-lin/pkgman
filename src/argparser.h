@@ -100,7 +100,7 @@ public:
   bool isForced() const;
 
 
-  //! \brief   Whether \--test command-line option is specified
+  //! \brief   Whether \--dry-run or \--test is specified
   //!
   //! \return  \a true if so, \a false otherwise
   bool isTest() const;
@@ -339,7 +339,7 @@ private:
   bool m_isForced;
 
 
-  //! \--test option
+  //! \--dry-run, \--test options
   bool m_isTest;
 
 
