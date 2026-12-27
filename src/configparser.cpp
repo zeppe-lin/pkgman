@@ -95,6 +95,13 @@ ConfigParser::logFilePattern()
 }
 
 const
+fs::path& ConfigParser::logBaseDir()
+  const
+{
+  return m_logBaseDir;
+}
+
+const
 rootList_t& ConfigParser::rootList()
   const
 {
@@ -204,6 +211,13 @@ ConfigParser::parseLine( const string& line, bool prepend )
   {
     s = stripWhiteSpace( s.replace( 0, 7, "" ) );
     m_logFilePattern = s;
+
+    // pkgmk changes directory between packages and transactions.
+    if ( ! s.empty() && fs::path( s ).is_relative() )
+    {
+      std::error_code ec;
+      m_logBaseDir = fs::current_path( ec );
+    }
   }
 
   else if ( startsWithNoCase( s, "rmlog_on_success" ) )

@@ -64,11 +64,12 @@ struct Fixture
            const string& failAdd = "", int failureStatus = 1,
            string* diagnostics = nullptr, const string& command = "sysup" )
   {
-    fs::current_path( original );
+    fs::current_path( root.parent_path() );
     put( root / "trace", "" );
     put( root / "make.sh",
          "name=${PWD##*/}\n"
          "echo build:$name >> " + root.string() + "/trace\n"
+         "echo diagnostic:$name\n"
          "if [ \"$name\" = '" + failBuild + "' ]; then exit " +
          to_string( failureStatus ) + "; fi\n"
          "exit 0\n" );
@@ -157,6 +158,47 @@ main()
     require( f.run( mixed ) == 0, "mixed sysup failed" );
     f.expectTrace( ordered );
 
+    // Build steps change directory, including between transactions.
+    require( f.run( { "--deps", "--log",
+                      "--config-set=logfile logs/%n.log" } ) == 0,
+             "relative logging failed" );
+    const auto logs = f.root.parent_path() / "logs";
+    for ( const string name : { "d", "b", "a", "c" } )
+      require( ! read( logs / (name + ".log") ).empty(),
+               "missing log for " + name );
+
+    // %p can turn a pattern into an absolute path.
+    require( f.run( { "--log", "--config-set=logfile %p/%n.log" } ) == 0,
+             "package path logging failed" );
+    require( ! read( f.root / "repo" / "a.log" ).empty(),
+             "absolute package path was prefixed" );
+
+    // Shared append logs must retain failures when later packages succeed.
+    const auto sharedLog = f.root.parent_path() / "shared.log";
+    put( sharedLog, "existing evidence\n" );
+    require( f.run( { "--deps", "--depsort", "--log",
+                      "--config-set=logmode append",
+                      "--config-set=logfile shared.log",
+                      "--config-set=rmlog_on_success yes" }, "d" ) != 0,
+             "failed build returned success" );
+    const string sharedLogContent = read( sharedLog );
+    require( sharedLogContent.find( "existing evidence" ) != string::npos &&
+             sharedLogContent.find( "diagnostic:d" ) != string::npos &&
+             sharedLogContent.find( "diagnostic:b" ) != string::npos,
+             "shared log removed failure evidence after later success" );
+    require( f.run( { "--deps", "--depsort", "--log",
+                      "--config-set=logmode append",
+                      "--config-set=logfile shared.log",
+                      "--config-set=rmlog_on_success yes" } ) == 0,
+             "successful shared-log transaction failed" );
+    require( ! fs::exists( sharedLog ),
+             "successful transaction did not remove its shared log" );
+
+    // A path lookup failure should be reported, not throw filesystem_error.
+    require( f.run( { "--log", "--config-set=logfile " +
+                      string( 4096, 'x' ) + "/%n.log" } ) != 0,
+             "invalid log directory returned success" );
+    f.expectTrace( "" );
     // Group failure must stop the entire mixed sequence, not merely
     // the current operation kind. Without --group, continue as before.
     require( f.run( { "--deps", "--depsort", "--group" }, "c" ) != 0,

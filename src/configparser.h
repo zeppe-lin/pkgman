@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include <filesystem>
 #include <list>
 #include <string>
 
@@ -87,6 +88,10 @@ public:
   //!
   //! \return  the string that contains a path pattern to the log file
   string logFilePattern() const;
+
+
+  //! Working directory for relative log paths after substitution.
+  const filesystem::path& logBaseDir() const;
 
 
   //! \brief   A path and packages
@@ -180,6 +185,7 @@ private:
 
   //! path pattern to the log file
   string m_logFilePattern;
+  filesystem::path m_logBaseDir;
 
 
   //! whether write to a log file the build process

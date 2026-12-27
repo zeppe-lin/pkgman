@@ -140,7 +140,8 @@ The following directives are recognised:
 	Default: _no_.
 
 *logfile* _format_
-	Path format for log files.
+	Path format for log files. Relative paths are resolved from the
+	directory where *pkgman* was started.
 
 	The following variables are substituted:
 

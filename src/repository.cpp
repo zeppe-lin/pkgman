@@ -175,9 +175,10 @@ Repository::createOutputDir( const string& path )
   for ( const string& dir: dirs )
   {
     tmpPath /= dir;
-    if ( ! fs::exists( tmpPath ) )
+    std::error_code ec;
+    if ( ! fs::exists( tmpPath, ec ) )
     {
-      if ( std::error_code ec; ! fs::create_directory( tmpPath, ec ) )
+      if ( ec || ! fs::create_directory( tmpPath, ec ) )
         return false;
     }
   }

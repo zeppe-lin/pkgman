@@ -45,6 +45,8 @@ const Transaction::Result_t&
 Transaction::install( Transaction::Transaction_t transactionType )
 {
   m_transactionType = transactionType;
+  set< string > logsToRemove;
+
   // Historical CLI compatibility; do not interpret backend exit codes.
   m_makeOnly = contains( m_parser->pkgmkArgs(), "-do" );
 
@@ -89,7 +91,7 @@ Transaction::install( Transaction::Transaction_t transactionType )
     const bool update = transactionType == UPDATE ||
       ( transactionType == SYSUP && m_pkgDB->isInstalled( name ) );
 
-    const auto& logFilePath = logPathFromPattern( pkg );
+    string logFilePath;
 
     // Create a transaction log file if logging is enabled,
     // and skip otherwise.
@@ -97,8 +99,16 @@ Transaction::install( Transaction::Transaction_t transactionType )
     if ( ! m_parser->isTest() && m_config->writeLog() )
     {
       // critical errors, return if occurs
+      logFilePath = logPathFromPattern( pkg );
       if ( logFilePath.empty() )
         return m_transactionResult = NO_LOG_FILE;
+
+      if ( fs::path( logFilePath ).is_relative() )
+      {
+        if ( m_config->logBaseDir().empty() )
+          return m_transactionResult = LOG_DIR_FAILURE;
+        logFilePath = m_config->logBaseDir() / logFilePath;
+      }
 
       if ( ! logDirCreate( logFilePath ) )
         return m_transactionResult = LOG_DIR_FAILURE;
@@ -185,14 +195,11 @@ Transaction::install( Transaction::Transaction_t transactionType )
 
     if ( ! m_parser->isTest() && m_config->writeLog() )
     {
-      // Remove the log file if `pkgman' is configured to remove a log
-      // after successful operation.
       if (     m_config->removeLogOnSuccess()
           &&   makeResult.ok()
           && ( installResult.ok() || m_makeOnly ) )
-        unlinkat( m_logfd, logFilePath.c_str(), 0 );
-      else
-        close( m_logfd );
+        logsToRemove.insert( logFilePath );
+      close( m_logfd );
     }
 
     if (!makeResult.ok())
@@ -220,6 +227,8 @@ Transaction::install( Transaction::Transaction_t transactionType )
     return m_transactionResult = COMMAND_FAILED;
   if ( ! m_missingPackages.empty() )
     return m_transactionResult = PACKAGE_NOT_FOUND;
+  for ( const string& path: logsToRemove )
+    unlinkat( AT_FDCWD, path.c_str(), 0 );
   return m_transactionResult = SUCCESS;
 }
 
