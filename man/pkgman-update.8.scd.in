@@ -12,7 +12,7 @@ pkgman-update - update packages
 # SYNOPSIS
 
 *pkgman update* [*-v* | *-vv*] [*--test*] [*--log*] \
-              [*--deps*] [*--depsort*] [*--force*] [*--group*] \
+              [*--deps*] [*--depsort*] [*--force*] [*--fail-fast*] \
               [*--margs*=_pkgmk-args_ | \
                   *-fr* | *-um* | *-im* | \
                   *-uf* | *-if* | *-ns* | *-kw*] \
@@ -59,10 +59,13 @@ The options are as follows:
 	package.
 	Skipped packages are summarized in the final report.
 
-*--group*
+*--fail-fast*
 	Update the specified packages in order, stopping immediately
 	if the update of any package fails.
 	Useful for updating dependent packages sequentially.
+
+*--group*
+	Compatibility alias for *--fail-fast*.
 
 *--margs*=_pkgmk-args_
 	Pass the specified arguments directly to the *makecommand*
@@ -147,7 +150,7 @@ Rebuild all packages that depend on Python3 interpreter after a major
 version upgrade:
 
 ```
-pkgman update -fr -if --deps --depsort --group \\
+pkgman update -fr -if --deps --depsort --fail-fast \\
 	$(pkgman rdep python3)
 ```
 

@@ -12,7 +12,7 @@ pkgman-sysup - update all outdated packages
 # SYNOPSIS
 
 *pkgman sysup* [*-v* | *-vv*] [*--test*] [*--log*] \
-             [*--deps*] [*--depsort*] [*--force*] [*--group*] \
+             [*--deps*] [*--depsort*] [*--force*] [*--fail-fast*] \
              [*--margs*=_pkgmk-args_ | \
                  *-fr* | *-um* | *-im* | \
                  *-uf* | *-if* | *-ns* | *-kw*] \
@@ -69,10 +69,13 @@ The options are as follows:
 	package.
 	Skipped packages are summarized in the final report.
 
-*--group*
+*--fail-fast*
 	Update all packages in order, stopping immediately if the
 	update of any package fails.
 	Useful for updating dependent packages sequentially.
+
+*--group*
+	Compatibility alias for *--fail-fast*.
 
 *--margs*=_pkgmk-args_
 	Pass the specified arguments directly to the *makecommand*

@@ -202,7 +202,7 @@ ArgParser::parse()
       else if ( arg == "--tree" )
         m_printTree = true;
 
-      else if ( arg == "--group" )
+      else if ( arg == "--fail-fast" || arg == "--group" )
         m_group = true;
 
       else if ( arg == "--depsort" )

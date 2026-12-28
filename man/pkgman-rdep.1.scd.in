@@ -63,7 +63,7 @@ The options are as follows:
 Rebuild all packages affected by a major Perl version change:
 
 ```
-pkgman update -fr -if --deps --depsort --group \\
+pkgman update -fr -if --deps --depsort --fail-fast \\
 	$(pkgman rdep perl)
 ```
 
