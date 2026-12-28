@@ -124,11 +124,13 @@ complete_line pkgman -- install -
 complete_line pkgman list --d
 reply_contains --depsort
 
-complete_line pkgman remove --f
-reply_contains --force
-
-complete_line pkgman sysup --f
-reply_contains --force
+for transaction in install update remove sysup; do
+  complete_line pkgman "$transaction" --f
+  reply_contains --force
+  reply_contains --fail-fast
+  complete_line pkgman "$transaction" --g
+  reply_contains --group
+done
 
 complete_line pkgman install -i
 reply_contains -i

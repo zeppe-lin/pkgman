@@ -7,7 +7,7 @@ pkgman-remove - remove installed packages
 # SYNOPSIS
 
 *pkgman remove* [*-v* | *-vv*] [*--test*] [*--log*] \
-              [*--deps*] [*--force*] [*--group*] \
+              [*--deps*] [*--force*] [*--fail-fast*] \
               [*--rargs*=_pkgrm-args_] \
               [*--ignore*=_package-list_] \
               [*--remove-scripts*] \
@@ -55,9 +55,12 @@ The options are as follows:
 	package.
 	Skipped packages are summarized in the final report.
 
-*--group*
+*--fail-fast*
 	Remove the specified packages in order, stopping immediately
 	if the removal of any package fails.
+
+*--group*
+	Compatibility alias for *--fail-fast*.
 
 *--rargs*=_pkgrm-args_
 	Pass the specified arguments directly to the *removecommand*

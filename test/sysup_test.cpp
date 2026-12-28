@@ -157,11 +157,14 @@ main()
     require( f.run( mixed ) == 0, "mixed sysup failed" );
     f.expectTrace( ordered );
 
-    // Group failure must stop the entire mixed sequence, not merely
-    // the current operation kind. Without --group, continue as before.
-    require( f.run( { "--deps", "--depsort", "--group" }, "c" ) != 0,
-             "group build failure returned success" );
-    f.expectTrace( "build:d\ninstall:d\nbuild:c\n" );
+    // Both spellings stop the entire mixed sequence at the first failure;
+    // with neither option, the later packages are still attempted.
+    for ( const string option : { "--fail-fast", "--group" } )
+    {
+      require( f.run( { "--deps", "--depsort", option }, "c" ) != 0,
+               option + " build failure returned success" );
+      f.expectTrace( "build:d\ninstall:d\nbuild:c\n" );
+    }
     require( f.run( { "--deps", "--depsort", "--group" }, "", "b" ) != 0,
              "group add failure returned success" );
     f.expectTrace( "build:d\ninstall:d\nbuild:c\nupdate:c\nbuild:b\ninstall:b\n" );

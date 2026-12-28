@@ -209,7 +209,7 @@ public:
   bool printTree() const;
 
 
-  //! \brief   Whether \--group command-line option is specified
+  //! \brief   Whether \--fail-fast (or its \--group alias) is specified
   //!
   //! \return  \a true if so, \a false otherwise
   bool group() const;
@@ -407,7 +407,7 @@ private:
   bool m_printTree;
 
 
-  //! \--group option
+  //! \--fail-fast option (also \--group)
   bool m_group;
 
 

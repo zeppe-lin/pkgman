@@ -12,7 +12,7 @@ pkgman-install - install packages
 # SYNOPSIS
 
 *pkgman install* [*-v* | *-vv*] [*--test*] [*--log*] \
-               [*--deps*] [*--depsort*] [*--force*] [*--group*] \
+               [*--deps*] [*--depsort*] [*--force*] [*--fail-fast*] \
                [*--margs*=_pkgmk-args_ | \
                    *-fr* | *-um* | *-im* | \
                    *-uf* | *-if* | *-ns* | *-kw*] \
@@ -58,10 +58,13 @@ The options are as follows:
 	package.
 	Skipped packages are summarized in the final report.
 
-*--group*
+*--fail-fast*
 	Install the specified packages in order, stopping immediately
 	if the installation of any package fails.
 	Useful for installing dependent packages sequentially.
+
+*--group*
+	Compatibility alias for *--fail-fast*.
 
 *--margs*=_pkgmk-args_
 	Pass the specified arguments directly to the *makecommand*
