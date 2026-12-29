@@ -25,9 +25,10 @@ public:
 
   //! \brief  Get setting from pkgmk(8)
   //!
-  //! Get setting from \b /etc/pkgmk.conf file it exists, from
-  //! -cf <file> specified as --margs='...' argument, or from
-  //! \b /usr/sbin/pkgmk otherwise.
+  //! Get setting from the file specified with -cf <file> or
+  //! --config-file=<file> in the --margs='...' argument, or from
+  //! \b /etc/pkgmk.conf.  If it is not set there, get the default from
+  //! \b /usr/sbin/pkgmk.
   //!
   //! \note   This is a helper around private \a getSettingFromFile().
   //!
@@ -43,6 +44,12 @@ private:
 
   //! Argument parser
   const ArgParser* m_parser;
+
+
+  //! \brief  Get path to the configuration file that pkgmk(8) will use
+  //!
+  //! \return the path from pkgmk arguments, or \b /etc/pkgmk.conf
+  std::string configFile() const;
 
 
   //! \brief  Get setting from specified file

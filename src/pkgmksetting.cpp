@@ -5,6 +5,7 @@
 #include "pkgmksetting.h"
 
 #include <fstream>
+#include <sstream>
 
 #include "argparser.h"
 #include "helpers.h"
@@ -20,27 +21,36 @@ PkgmkSetting::PkgmkSetting( const ArgParser* parser ) :
 const string
 PkgmkSetting::get( const string& setting )
 {
-  using namespace StringHelper;
-
-  size_t npos;
-  string configFile;
-
-  // if pkgman was called with "--margs='-cf ...' ", that means
-  // new pkgmk configuration file declared.
-  if ( ( npos = m_parser->pkgmkArgs().find("-cf ") ) != string::npos )
-    configFile =
-      getValueBefore( m_parser->pkgmkArgs().substr( npos + 4 ), ' ' );
-  else
-    configFile = SYSCONFDIR"/pkgman.conf"; // XXX FIXME really?
-                                           // pkgman.conf? >_<
-
-  string value = getSettingFromFile(setting, SYSCONFDIR"/pkgmk.conf");
+  string value = getSettingFromFile( setting, configFile() );
   if ( value.size() )
     return value;
 
   // makeCommand can be overridden by pkgman.conf, so rely on
   // the default pkgmk location.
   return getSettingFromFile( setting, SBINDIR"/pkgmk" );
+}
+
+string
+PkgmkSetting::configFile()
+  const
+{
+  string file = SYSCONFDIR"/pkgmk.conf";
+
+  // If pkgman was called with "--margs='-cf ...'", pkgmk uses another
+  // configuration file.  The last one given wins.
+  istringstream args( m_parser->pkgmkArgs() );
+  string arg;
+  while ( args >> arg )
+  {
+    if ( arg == "-cf" || arg == "--config-file" )
+      args >> file;
+    else if ( startsWith( arg, "-cf" ) )
+      file = arg.substr( 3 );
+    else if ( startsWith( arg, "--config-file=" ) )
+      file = arg.substr( 14 );
+  }
+
+  return file;
 }
 
 string

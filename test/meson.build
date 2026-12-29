@@ -24,6 +24,20 @@ argparser_test = executable(
 
 test('argument parser aliases', argparser_test)
 
+pkgmksetting_test = executable(
+  'pkgmksetting-test',
+  [
+    'pkgmksetting_test.cpp',
+    '../src/argparser.cpp',
+    '../src/helpers.cpp',
+    '../src/pkgmksetting.cpp',
+  ],
+  include_directories: include_directories('../src'),
+  install: false
+)
+
+test('alternate pkgmk configuration file', pkgmksetting_test)
+
 pkgdb_root_test = executable(
   'pkgdb-root-test',
   [
